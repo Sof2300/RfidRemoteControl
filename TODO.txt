@@ -1,0 +1,83 @@
+TODO - "multiline excludes main line"
+======================================
+
+Goal
+----
+When multiline (multi) entries are in use, the superscale server should NOT save the
+main line -- only the multiline entries. In practice we never use multiline and the
+main line together, so in that mode the main line has no meaning.
+
+Today this only happens by accident: the main line silently fails to save
+  - when its command is empty (savableLine, superscale DataManager.h ~L824-827)
+  - or when it is "harvest" with an empty/0/1 argument (testSavability, ~L1132-1141)
+We want it to be an explicit rule instead of leaning on those guards.
+
+Server change (superscale)
+--------------------------
+- In saveCurrent() (~L1143): when multiline entries exist (multiman.multiSave() is
+  non-empty), skip the saveLine(datamap.getMap()) call and save only the multilines.
+- Make it explicit via a config flag, e.g. "multiline-exclude-mainline" (configstate,
+  same style as "multi"). Flag set + multiline present -> skip the main line;
+  flag off -> current behaviour (main line + multilines).
+- Watch the beep guard: saveCurrent does "if(!changed) beepError();" right after the main
+  line save (~L1163). If the main line is skipped this must not beep when the multilines
+  DO produce a save. Only beep when both the main line and the multilines are empty.
+
+Browser change (CommandUI)
+--------------------------
+- When multiline is present and the flag is set, gray out the main line "command" and
+  "argument" fields to show the user they will not be saved.
+
+Related - blockdate date handling
+---------------------------------
+- "Empty blockdate argument -> today" is already handled server-side
+  (shouldAutofillDate, superscale DataManager.h ~L86-90) and in the browser for the main
+  command line (CommandUI.set, CommandUI.js ~L2221-2247). No new date logic needed.
+- Add an explicit hint on the multiline "blockdate" line: "leave empty for today"
+  (the multiline field does NOT get the browser auto-fill; the server fills it at save).
+- With "multiline excludes main line" in place, the RFID client no longer needs to force
+  the blockdate: its /save can go back to a plain "save?nohtml=1", and the blockdate-set
+  block (RfidRemoteControl DataManager.h ~L477-481) plus the client "date" config become
+  obsolete.
+- Note: the record "date" column (first field) still auto-fills to today, consistent with
+  existing rows such as "15/9/25,S231,blockdate,14/2/25".
+
+
+================================================================================
+TODO - mobile layout / UI clutter (superscale browser)
+================================================================================
+
+1) Too many checkboxes
+----------------------
+There are now 7 checkboxes on the main page:
+  pile, fifo, multi, save-on-set, disable-generate, disable-rfid-id-save, transient-tag
+  (CommandUI.js ~L1424, 1433, 1676, 1709, 1729, 1741, 1867).
+They take a lot of room, especially on mobile. Consider grouping them into a collapsible
+"options"/"advanced" panel so the common controls stay visible and the rest are tucked
+away.
+
+2) Top menu + message panel take too much space on mobile
+---------------------------------------------------------
+The header is a right-floated block: the message panel (max-width:480px) plus the links
+table (IP / mDNS / Data file / Help / Edit config / stats / price / Block Viz),
+index.html ~L677-703. On a narrow screen the float + fixed max-width + the multi-line link
+list push the actual scale controls far down. Needs a mobile-friendly header: wrap it,
+shrink/collapse the message panel to one line, and turn the link list into a collapsible
+menu.
+
+3) Tag buttons don't wrap by screen width
+-----------------------------------------
+Cause: tag chips live in a <td colspan=N> of the multiline table, which sizes the column to
+the chips' max-content width -> they never wrap (a bare flex-wrap does nothing either). The
+table stays (it keeps the tag row aligned with the main line).
+
+Solution:
+- createTagButtons (CommandUI.js ~L1855-1901): add an intermediary <div> in the cell
+  (this.tagwrapdiv) with display:flex; flex-wrap:wrap; align-items:center, and put the
+  title, checkbox and all tag buttons inside it. Remove the '%5 => <br>' logic.
+- refreshTagButtons (~L1905-1954): host the recreated buttons in this.tagwrapdiv, drop the
+  '%5 => <br>' logic and the now-dead 'br[id^="br_"]' cleanup.
+- New helper updateTagWrap(): set this.tagwrapdiv width in px to
+  (document.documentElement.clientWidth - tagwrapdiv.left - 8), floor 80px.
+- Call updateTagWrap() at creation and after each refreshTagButtons; bind it once to window
+  'resize' (guard with this.tagwrapresizelistener so handlers don't stack).

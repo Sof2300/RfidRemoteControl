@@ -1,0 +1,2 @@
+- load blockdate/today at new rfid, not at button press
+- 

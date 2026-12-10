@@ -475,11 +475,11 @@ public:
 
 		String saveUrl = baseUrl+"save?nohtml=1";
 		if (isNewID) {
-			String urldate=getConfig(DATE_KEYWORD);
+		/*	String urldate=getConfig(DATE_KEYWORD);
 			if(urldate.length()>0) {
 				saveUrl+=String()+"&"+COMMAND_KEYWORD+"="+urldate+"&"+ARGUMENT_KEYWORD+"=TODAY()";
 			}
-			//saveUrl=saveUrl+"?"+ID_KEYWORD+"="+currentID+"&"+COMMAND_KEYWORD+"="+urldate+"&"+ARGUMENT_KEYWORD+"=TODAY()&nohtml=1";
+		*/	//saveUrl=saveUrl+"?"+ID_KEYWORD+"="+currentID+"&"+COMMAND_KEYWORD+"="+urldate+"&"+ARGUMENT_KEYWORD+"=TODAY()&nohtml=1";
 			Serial.println("Saving NEW ID Remotely: " + saveUrl);
 		} else {// It's known: Remote save just calls /save
 			Serial.println("Saving KNOWN ID Remotely: " + saveUrl);
